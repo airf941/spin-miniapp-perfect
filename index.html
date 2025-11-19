@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Spin-to-Win — Farcaster Mini App</title>
+<link rel="manifest" href="farcaster.json">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#071228;--card:#071828;--accent1:#06b6d4;--accent2:#7c3aed;--muted:#94a3b8}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#041023 0%, #071226 100%);color:#e6eef6;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}
+  .app{width:100%;max-width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:16px;padding:18px;box-shadow:0 10px 40px rgba(2,6,23,0.7);border:1px solid rgba(255,255,255,0.03)}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+  header img{width:64px;height:64px;border-radius:12px;box-shadow:0 6px 18px rgba(4,20,30,0.6)}
+  h1{margin:0;font-size:20px;letter-spacing:0.2px}
+  .main{display:grid;grid-template-columns:1fr 360px;gap:18px;align-items:start}
+  .wheel-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;border:1px solid rgba(255,255,255,0.02)}
+  canvas{background:transparent;border-radius:8px;max-width:100%}
+  .controls{display:flex;gap:8px;align-items:center}
+  button{background:linear-gradient(180deg,var(--accent1),#0891b2);border:none;padding:10px 14px;border-radius:10px;color:#042027;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(6,182,212,0.12)}
+  .muted{color:var(--muted)}
+  .side{padding:14px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border-radius:12px}
+  .stat{display:flex;justify-content:space-between;margin-bottom:8px;padding:8px;border-radius:8px;background:rgba(255,255,255,0.01)}
+  .leaderboard{margin-top:12px}
+  .lb-item{display:flex;justify-content:space-between;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02);margin-bottom:8px}
+  .small{font-size:13px}
+  footer{margin-top:12px;text-align:center;color:var(--muted);font-size:13px}
+  .notice{background:#062a34;padding:8px;border-radius:8px;color:#9feaf2;margin-bottom:8px;font-size:13px}
+  input[type=text], input[type=number]{padding:8px;border-radius:8px;border:none;background:rgba(255,255,255,0.02);color:inherit;width:100%}
+  .top-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .confetti-canvas{pointer-events:none;position:absolute;inset:0;z-index:9999}
+</style>
+</head>
+<body>
+<canvas class="confetti-canvas" id="confettiCanvas"></canvas>
+<div class="app" id="app">
+  <header>
+    <img src="icon.png" alt="icon" id="appIcon">
+    <div style="flex:1">
+      <div class="top-row">
+        <div>
+          <h1>Spin-to-Win</h1>
+          <div class="small muted">Earn points by spinning the wheel. Secure backend + Warpcast auth ready.</div>
+        </div>
+        <div style="text-align:right">
+          <div class="small muted">Project</div>
+          <div style="font-weight:700">spin-miniapp-perfect</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="main">
+    <div>
+      <div class="wheel-wrap">
+        <canvas id="wheel" width="420" height="420"></canvas>
+        <div class="controls">
+          <button id="spinBtn">Spin</button>
+          <button id="fastSpinBtn" title="Quick spin">Quick</button>
+          <div class="muted small" id="spinsLeft">Spins left today: —</div>
+        </div>
+        <div class="notice small" id="notice">Not connected to backend yet. Use demo connect or configure server.</div>
+      </div>
+
+      <section style="margin-top:12px;padding:12px;border-radius:8px">
+        <div class="stat"><div>Current Session Points</div><div id="sessionPoints">0</div></div>
+        <div class="stat"><div>Total Points</div><div id="totalPoints">0</div></div>
+        <div class="stat"><div>High Score</div><div id="highScore">0</div></div>
+      </section>
+
+    </div>
+
+    <aside class="side">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="small muted">Logged in as</div>
+          <div id="userId">Not connected</div>
+        </div>
+        <button id="connectBtn">Connect</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <label class="small muted">Customize wheel segments (comma separated):</label><br>
+        <input id="segmentsInput" type="text" value="0,5,10,20,50,100,2x,500" style="width:100%;margin-top:6px"/>
+        <div style="margin-top:8px"><button id="applySegments">Apply</button></div>
+      </div>
+
+      <div class="leaderboard" id="leaderboard">
+        <h3 style="margin-top:12px">Leaderboard</h3>
+        <div id="lbList">
+          <div class="muted small">No scores yet (local mode)</div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px">
+        <button id="redeemBtn">Redeem Points</button>
+      </div>
+
+      <div style="margin-top:12px" class="small muted">
+        <strong>Backend:</strong> Configure `config.json` or deploy the server in `/server` and set its URL in config.
+      </div>
+    </aside>
+  </div>
+
+  <footer>Built for Farcaster Mini App — manifest at <code>farcaster.json</code></footer>
+</div>
+
+<!-- Libraries: Supabase + tiny confetti lib (we ship a small confetti implementation inline) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+
+<script>
+/* ---------------- CONFIG ------------------
+Replace values in config.json after deploying, or set on the server host.
+-------------------------------------------*/
+let CONFIG = {
+  SUPABASE_URL: "<REPLACE_SUPABASE_URL>",
+  SUPABASE_ANON_KEY: "<REPLACE_SUPABASE_ANON_KEY>",
+  SERVER_API_BASE: "" // e.g., https://spin-api.yourdomain.com
+};
+/* ----------------------------------------- */
+
+// Basic confetti (small, dependency-free)
+class Confetti {
+  constructor(canvas){ this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.particles = []; this.running=false; this.resize(); window.addEventListener('resize',()=>this.resize()) }
+  resize(){ this.canvas.width = innerWidth; this.canvas.height = innerHeight }
+  burst(count=80){ for(let i=0;i<count;i++){ this.particles.push({x:innerWidth/2,y:innerHeight/3,vx:(Math.random()-0.5)*8,vy:Math.random()*6+2,rot:Math.random()*360,vr: Math.random()*10-5,size:4+Math.random()*8,color:`hsl(${Math.random()*360},70%,60%)`,life:100+Math.random()*80}) } if(!this.running) this.run() }
+  run(){ this.running=true; const step=()=>{ this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height); for(let p of this.particles){ p.x+=p.vx; p.y+=p.vy; p.vy+=0.2; p.rot+=p.vr; p.life--; this.ctx.save(); this.ctx.translate(p.x,p.y); this.ctx.rotate(p.rot*Math.PI/180); this.ctx.fillStyle=p.color; this.ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size); this.ctx.restore(); } this.particles=this.particles.filter(p=>p.life>0); if(this.particles.length) requestAnimationFrame(step); else this.running=false }; requestAnimationFrame(step) }
+}
+
+const confetti = new Confetti(document.getElementById('confettiCanvas'));
+
+/* -------------- Wheel & Game Logic -------------- */
+let SEGMENTS = [{label:"0",value:0},{label:"5",value:5},{label:"10",value:10},{label:"20",value:20},{label:"50",value:50},{label:"100",value:100},{label:"2x",value:"2x"},{label:"Jackpot 500",value:500}];
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const size = canvas.width;
+const cx = size/2, cy = size/2;
+const spinBtn = document.getElementById('spinBtn');
+const fastSpinBtn = document.getElementById('fastSpinBtn');
+const sessionPointsEl = document.getElementById('sessionPoints');
+const totalPointsEl = document.getElementById('totalPoints');
+const highScoreEl = document.getElementById('highScore');
+const spinsLeftEl = document.getElementById('spinsLeft');
+const lbList = document.getElementById('lbList');
+const noticeEl = document.getElementById('notice');
+const connectBtn = document.getElementById('connectBtn');
+const userIdEl = document.getElementById('userId');
+const redeemBtn = document.getElementById('redeemBtn');
+const segmentsInput = document.getElementById('segmentsInput');
+const applySegmentsBtn = document.getElementById('applySegments');
+
+let rotation = 0;
+let isSpinning = false;
+let sessionPoints = 0;
+let totalPoints = Number(localStorage.getItem('totalPoints')||0);
+let highScore = Number(localStorage.getItem('highScore')||0);
+let dailySpins = Number(localStorage.getItem('dailySpins')||0);
+let lastSpinDay = localStorage.getItem('lastSpinDay') || null;
+const MAX_SPINS_PER_DAY = 5;
+let supabase = null;
+if(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY){
+  try{ supabase = Supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY); }catch(e){console.warn("Supabase init failed",e)}
+}
+
+function resetDailyIfNeeded(){ const today = new Date().toISOString().slice(0,10); if(lastSpinDay !== today){ dailySpins = 0; lastSpinDay = today; localStorage.setItem('lastSpinDay', lastSpinDay); localStorage.setItem('dailySpins', dailySpins); } }
+resetDailyIfNeeded();
+updateUI();
+
+function parseSegmentsFromInput(){ const raw = segmentsInput.value.split(',').map(s=>s.trim()).filter(Boolean); const segs = raw.map(r=>{ if(/^\d+$/.test(r)) return {label: r + " pts", value: Number(r)}; if(/^(\d+)[xX]$/.test(r)) return {label: r, value: r.toLowerCase()}; if(/^2x$/i.test(r)) return {label: "2x", value:"2x"}; return {label:r, value: isNaN(Number(r)) ? r : Number(r)} }); if(segs.length < 4){ alert("Please provide at least 4 segments."); return null; } return segs; }
+function applySegmentsFromInput(){ const segs = parseSegmentsFromInput(); if(!segs) return; SEGMENTS = segs; drawWheel(); }
+applySegmentsBtn.addEventListener('click', applySegmentsFromInput);
+
+function drawWheel(){ const segCount = SEGMENTS.length; const angle = Math.PI*2/segCount; ctx.clearRect(0,0,size,size); // shadow
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,size/2+6,0,Math.PI*2); ctx.fillStyle='rgba(0,0,0,0.18)'; ctx.fill(); ctx.restore();
+  for(let i=0;i<segCount;i++){ const start = rotation + i*angle; ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,size/2 - 8, start, start+angle); ctx.closePath();
+    // gradient per segment
+    const grad = ctx.createLinearGradient(cx,cy, cx + Math.cos(start+angle/2)*(size/2), cy + Math.sin(start+angle/2)*(size/2));
+    grad.addColorStop(0, 'rgba(255,255,255,0.02)'); grad.addColorStop(1, 'rgba(255,255,255,0.01)');
+    ctx.fillStyle = i%2 ? grad : 'rgba(255,255,255,0.01)'; ctx.fill();
+    // label
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(start + angle/2); ctx.textAlign = 'right'; ctx.fillStyle = '#e6eef6'; ctx.font = '600 16px Inter, Arial'; ctx.fillText(SEGMENTS[i].label, size/2 - 22, 6); ctx.restore();
+  }
+  // decorative center
+  ctx.beginPath(); ctx.arc(cx,cy,48,0,Math.PI*2); ctx.fillStyle='rgba(0,0,0,0.35)'; ctx.fill();
+  ctx.fillStyle = 'white'; ctx.font='700 18px Inter'; ctx.textAlign='center'; ctx.fillText('SPIN', cx, cy+6);
+  // pointer
+  ctx.fillStyle = 'linear-gradient(45deg,#06b6d4,#7c3aed)'; ctx.beginPath(); ctx.moveTo(cx, cy - (size/2) + 8); ctx.lineTo(cx - 14, cy - (size/2) + 40); ctx.lineTo(cx + 14, cy - (size/2) + 40); ctx.closePath(); ctx.fillStyle='#06b6d4'; ctx.fill();
+}
+drawWheel();
+
+function updateUI(){ sessionPointsEl.textContent = sessionPoints; totalPointsEl.textContent = totalPoints; highScoreEl.textContent = highScore; spinsLeftEl.textContent = `${MAX_SPINS_PER_DAY - dailySpins} / ${MAX_SPINS_PER_DAY}` }
+
+function easeOutCubic(t){ return 1 - Math.pow(1-t, 3); }
+
+async function spinWheel(isQuick=false){
+  if(isSpinning) return; resetDailyIfNeeded(); if(dailySpins >= MAX_SPINS_PER_DAY){ alert("You have used all your spins for today. Come back tomorrow!"); return; }
+  isSpinning = true; spinBtn.disabled = true; fastSpinBtn.disabled = true; noticeEl.textContent = "Spinning..."; const segCount = SEGMENTS.length;
+  const randIndex = Math.floor(Math.random()*segCount);
+  const randOffset = Math.random()* (Math.PI*2/segCount);
+  const spins = isQuick ? 3 : 8;
+  const targetRotation = (Math.PI*2*spins) + (randIndex * (Math.PI*2/segCount)) + randOffset;
+  const duration = isQuick ? 900 + Math.random()*300 : 2800 + Math.random()*1200;
+  const start = performance.now(); const startRot = rotation;
+  function animate(t){ const elapsed = t - start; const p = Math.min(1, elapsed/duration); rotation = startRot + (targetRotation - startRot) * easeOutCubic(p); drawWheel(); if(p < 1) requestAnimationFrame(animate); else { finishSpin(randIndex); } }
+  requestAnimationFrame(animate);
+}
+
+async function finishSpin(randIndex){
+  isSpinning = false; spinBtn.disabled = false; fastSpinBtn.disabled = false; noticeEl.textContent = "Spin finished."; dailySpins++; localStorage.setItem('dailySpins', dailySpins); evaluateResult(randIndex); updateUI();
+}
+
+async function evaluateResult(index){ const seg = SEGMENTS[index]; let awarded = 0; if(String(seg.value).toLowerCase().endsWith('x')){ // multiplier
+    const mul = Number(String(seg.value).replace('x','')) || 2; awarded = Math.max(10, Math.floor(sessionPoints * (mul))); // safe fallback
+  } else awarded = Number(seg.value) || 0;
+  sessionPoints += awarded; totalPoints += awarded; if(sessionPoints > highScore) highScore = sessionPoints; localStorage.setItem('totalPoints', totalPoints); localStorage.setItem('highScore', highScore);
+  // big win effects
+  if(awarded >= 100){ confetti.burst(120); playSound('win') }
+  else playSound('tick');
+  alert(`You hit "${seg.label}" → +${awarded} points`);
+  try{ await persistSpinOnServer({points: awarded, segment: seg.label}) }catch(e){ console.warn("Persist failed:", e) }
+  addLocalLeaderboardEntry({user: getUserLabel(), points: sessionPoints});
+}
+
+function addLocalLeaderboardEntry(entry){ let lb = JSON.parse(localStorage.getItem('localLB')||'[]'); lb.push({...entry, t: Date.now()}); lb = lb.sort((a,b)=>b.points-a.points).slice(0,10); localStorage.setItem('localLB', JSON.stringify(lb)); renderLocalLB(lb); }
+function renderLocalLB(lb){ lbList.innerHTML=''; if(!lb || lb.length===0){ lbList.innerHTML = '<div class="muted small">No scores yet</div>'; return } lb.forEach((item,idx)=>{ const div = document.createElement('div'); div.className='lb-item'; div.innerHTML = `<div style="min-width:0;overflow:hidden;text-overflow:ellipsis">${idx+1}. ${item.user}</div><div>${item.points}</div>`; lbList.appendChild(div) }) }
+function getUserLabel(){ return localStorage.getItem('farcasterUser') || 'Guest' }
+
+spinBtn.addEventListener('click', ()=>spinWheel(false));
+fastSpinBtn.addEventListener('click', ()=>spinWheel(true));
+
+connectBtn.addEventListener('click', async ()=> {
+  // Request host to authenticate via Warpcast/Farcaster
+  // Post a message to parent requesting auth — Warpcast host should reply with auth payload
+  window.parent.postMessage({type:'farcaster:request:auth'}, '*');
+  noticeEl.textContent = "Waiting for host auth..."
+});
+
+// Listen for auth reply from host (Warpcast / Warpcast iframe host)
+window.addEventListener('message', async (ev)=>{
+  try{
+    const msg = ev.data || {};
+    if(msg.type === 'farcaster:auth:reply' && msg.payload){
+      // payload example: {fid: 12345, username: 'raikober', signature: '...', jwt: '...'}
+      const p = msg.payload;
+      localStorage.setItem('farcasterUser', p.username || ('fid_' + (p.fid||'guest')));
+      localStorage.setItem('farcasterFid', String(p.fid || '0'));
+      userIdEl.textContent = p.username || ('fid_' + (p.fid||'guest'));
+      noticeEl.textContent = "Connected via Warpcast host (auth).";
+      // ensure user in supabase
+      await ensureUserExists();
+    }
+    // host may also send 'farcaster:auth:error'
+    if(msg.type === 'farcaster:auth:error'){ alert('Auth failed: ' + (msg.error || 'unknown')) }
+  }catch(e){ console.warn('auth message error', e) }
+});
+
+// Redeem flow
+redeemBtn.addEventListener('click', async ()=>{
+  const fid = localStorage.getItem('farcasterFid');
+  if(!fid){ alert('Connect first'); return }
+  const want = prompt("Redeem how many points? (you have " + totalPoints + ")");
+  const n = Number(want||0); if(!n || n<=0) return; if(n>totalPoints){ alert('Not enough points'); return }
+  if(CONFIG.SERVER_API_BASE){ try{ const res = await fetch(CONFIG.SERVER_API_BASE + '/redeem', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({fid, points:n})}); const j = await res.json(); if(!res.ok) throw j; totalPoints -= n; localStorage.setItem('totalPoints', totalPoints); updateUI(); alert('Redeem request sent: ' + (j.message||'ok')) }catch(e){ alert('Redeem failed: ' + (e.message||JSON.stringify(e))) } } else { totalPoints -= n; localStorage.setItem('totalPoints', totalPoints); updateUI(); alert('Redeem (demo) done locally') }
+})
+
+// --- Server helpers (Supabase or server API)
+async function ensureUserExists(){ const fid = localStorage.getItem('farcasterFid'); const username = localStorage.getItem('farcasterUser'); if(!fid) return; if(CONFIG.SERVER_API_BASE){ try{ await fetch(CONFIG.SERVER_API_BASE + '/ensure-user', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({fid, username})}) }catch(e){console.warn('ensure-user failed', e)} } else if(supabase){ try{ await supabase.from('users').upsert({fid: Number(fid), username}).select() }catch(e){console.warn('supabase upsert failed', e)} } }
+
+async function persistSpinOnServer(payload){
+  const fid = localStorage.getItem('farcasterFid');
+  if(!fid) return null;
+  if(CONFIG.SERVER_API_BASE){ const res = await fetch(CONFIG.SERVER_API_BASE + '/spin', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({fid, ...payload})}); if(!res.ok) throw await res.json(); return res.json() }
+  if(supabase){ try{ const {data, error} = await supabase.from('spins').insert([{fid: Number(fid), points: payload.points, segment: payload.segment}]); if(error) throw error; await supabase.rpc('update_user_points', {p_fid: Number(fid), p_points: payload.points}); return data }catch(e){ throw e } }
+  return null;
+}
+
+// --- audio feedback ---
+function playSound(name){ try{ if(name==='win'){ const o=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='); o.play() } else { const o=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='); o.play() } }catch(e){} }
+
+// load local leaderboard
+const savedLB = JSON.parse(localStorage.getItem('localLB')||'[]'); renderLocalLB(savedLB); updateUI();
+
+</script>
+</body>
+</html>

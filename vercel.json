@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "server/server.js",
+      "use": "@vercel/node",
+      "config": {
+        "maxLambdaSize": "50mb"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/spin",
+      "dest": "/server/server.js"
+    },
+    {
+      "src": "/redeem",
+      "dest": "/server/server.js"
+    },
+    {
+      "src": "/ensure-user",
+      "dest": "/server/server.js"
+    }
+  ]
+}

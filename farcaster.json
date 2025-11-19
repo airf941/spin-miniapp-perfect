@@ -1,0 +1,14 @@
+{
+  "name": "Spin-to-Win Mini App (Perfect)",
+  "description": "Polished Spin-to-Win Mini App with Warpcast auth listener, Supabase & server support, confetti & deploy-ready server.",
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot1.png"
+  ],
+  "developer": {
+    "name": "airf941",
+    "url": "https://airf941.github.io/"
+  },
+  "homepage": "https://airf941.github.io/spin-miniapp-perfect/",
+  "version": "1.0.0"
+}
